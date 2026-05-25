@@ -1,0 +1,221 @@
+You are reconstructing the full homepage of lambda.ai — hero, features, and hardware sections — as pixel-perfect React components. The output must be indistinguishable from the original when placed side by side. Every spacing value, font weight, color, animation timing, and interaction must match exactly.
+
+Reference the CLAUDE.md file in src/ for full technical specifications.
+
+---
+
+## CRITICAL OBSERVATIONS FROM THE LIVE SITE
+
+Before writing a single line of code, do all of the following:
+
+1. Open https://lambda.ai in a browser and study it for at least 3 minutes
+2. Read src/styles_css.css in full — it is the SINGLE source of truth for ALL design tokens
+3. Study all three screenshots in public/: hero-screenshot.png, features-screenshot.png, hardware-screenshot.png
+4. Read public/source_html.html — it contains the exact HTML structure extracted from the live site
+
+Key things most AI assistants get wrong:
+- The hero HEADING is "The Superintelligence Cloud" — NOT "Supercomputers for training and inference"
+- "Supercomputers for training and inference" is the EYEBROW (small text above the heading)
+- The "e" in "Superintelligence" and "o" in "Cloud" use the pixel font (font-pixel / apkarchivr21) with a chromatic aberration box-shadow effect
+- The background is a CANVAS-BASED light-streak tunnel animation radiating from a center point — NOT a CSS gradient
+- There is a "// Lambda Agent Terminal //" vertical text element fixed to the RIGHT edge of the viewport
+- Nav links (Cloud, Supercomputers, Enterprise) have dropdown menus on hover
+- Buttons have border-radius: 0 !important (square corners, no rounding — ever)
+- ALL body/UI text uses font-mono (Suisse Intl Mono), headings use font-sans (Suisse Intl)
+- The background color is #0b0b0b (--color-neutral-900 / --color-terminal), NOT pure black
+- Hardware section background IS pure black (#000000 — --color-terminal-deep)
+
+---
+
+## SECTION 1 — NAVBAR
+
+Build a fixed top navigation that matches lambda.ai exactly:
+
+Structure (left → right):
+- Lambda SVG logo from /images/logo.svg
+- Nav links: Cloud | Supercomputers | 1-Click Clusters | Enterprise | Pricing | Docs
+- Right: "Sign in" text link + "Get started" outlined button
+
+Behavior:
+- Fixed positioning, z-index: 100
+- On scroll past 12px: background transitions to rgba(11,11,11,0.72) with backdrop-filter: blur(16px) and a bottom border of 1px solid var(--color-neutral-800)
+- "Cloud", "Supercomputers", and "Enterprise" links have hover dropdown menus
+- Dropdown: positioned below the nav link, var(--color-neutral-900) background, 1px border var(--color-neutral-800), no border-radius, fade+slide-up transition on hover
+- Mobile: hamburger icon, full-width mobile menu below nav
+
+Exact styles from styles_css.css:
+- Nav link font: var(--font-mono), var(--text-sm), color: var(--color-neutral-300), hover: var(--color-neutral-0)
+- "Get started" button: border: 1px solid rgba(255,255,255,0.2), no border-radius, uppercase, letter-spacing: var(--tracking-widest)
+- Nav height: 68px
+
+---
+
+## SECTION 2 — AGENT TERMINAL SIDEBAR
+
+A fixed vertical element on the RIGHT edge of the viewport, full height:
+- Width: 28px
+- Background: rgba(11,11,11,0.5)
+- Left border: 1px solid var(--color-neutral-800)
+- Contains text "// Lambda Agent Terminal //" written vertically (writing-mode: vertical-rl, rotated 180deg)
+- Font: var(--font-mono), var(--text-xs), letter-spacing: var(--tracking-widest), color: var(--color-neutral-500)
+- This element is visible in EVERY section, not just the hero
+
+---
+
+## SECTION 3 — HERO
+
+Structure (from source_html.html — follow EXACTLY):
+
+```html
+<section class="pt-xl pb-xl _homeHero_m4xpb_1 module-comp" id="section-home-hero">
+  <div aria-hidden="true"><!-- background animation canvas --></div>
+  <p class="_eyebrow_m4xpb_37">Supercomputers for training and inference</p>
+  <h1 class="h1-large _reducedMotionTitle_m4xpb_75"><!-- reduced-motion fallback --></h1>
+  <h1 class="h1-large _heroTitle_m4xpb_78"><!-- main animated heading --></h1>
+  <div class="container _titleContainer_m4xpb_58">
+    <div class="buttonGroup _buttonGroup_m4xpb_63" data-align="center">
+      <a class="button">Launch GPU instance</a>
+      <a class="button button--secondary">Talk to our team</a>
+    </div>
+  </div>
+</section>
+```
+
+Background animation — **WebGL GLSL shader** (NOT 2D canvas, NOT CSS):
+Lambda.ai uses a Unicorn Studio WebGL scene. The implementation lives in `src/BackgroundAnimation.tsx`.
+
+Visual characteristics (study hero-screenshot.png carefully):
+- Long, curved light streaks radiating outward from a center vanishing point (~50% x, ~38% y)
+- Streaks **CURVE/BEND** quadratically as they travel outward — they are NOT straight lines
+- This is the key visual difference from a simple canvas particle system
+- Colors (50% white/silver, 15% cyan, 13% blue, 10% magenta, 7% green, 5% gold/yellow)
+- Very long streaks relative to viewport width, ultra-thin (sub-pixel near center)
+- Deep near-black (#0b0b0b) base, dark centre at vanishing point
+- Full scene vignette fades to black at all edges
+- Implementation: WebGL fragment shader (`canvas.getContext('webgl')`), NOT canvas 2D
+- Each streak computed analytically in GLSL — no CPU loop per frame
+- ResizeObserver keeps canvas sized to container
+- CSS mask fades edges: linear-gradient on all 4 sides
+- Disable on prefers-reduced-motion: reduce
+
+Heading animation:
+- Words "The Superintelligence Cloud" animate in with staggered fade+translateY(20px→0) on mount
+- Stagger: "The" at 0ms, "Superintellig" at 80ms, "e" at 160ms, "nce" at 200ms, "Cl" at 280ms, "o" at 320ms, "ud" at 360ms
+- The "e" in "Superintelligence" and "o" in "Cloud": wrap in <span data-variant="pixel"> — these use font-pixel (apkarchivr21) with the RGB box-shadow effect from var(--box-shadow-rgb)
+- Eyebrow fades in at 100ms delay
+- CTA buttons fade in at 500ms delay
+- All animations use cubic-bezier(0.6, 0, 0.4, 1) easing (var(--easing-smooth))
+- Respect prefers-reduced-motion: show everything immediately with no animation
+
+Buttons (use exact classes from styles_css.css):
+- Primary: class="button" → white bg (#e7e6d9), dark text (#0b0b0b), RGB box-shadow, uppercase, font-mono, tracking-widest
+- Secondary: class="button button--secondary" → ultraviolet bg (#6236F4), white text
+- Both: border-radius: 0 !important (square corners, NO exceptions), padding: 17px 36px
+- The buttonGroup has justify-content: center
+
+---
+
+## SECTION 4 — FEATURES / ACCORDION
+
+Structure matches source_html.html exactly. Key points:
+
+- Section background: var(--color-background) = var(--color-terminal) = #0b0b0b
+- Top border: 1px solid var(--color-background-gray) = #262625
+- Heading: h2 class="h2" — "Built for AI. Ready for superintelligence."
+- Left column (medium-7): numbered accordion, 4 items
+- Right column (medium-5): isometric datacenter illustration
+
+Accordion behavior:
+- Item 01 is open by default and LOCKED (cannot be closed by clicking) — data-locked="true"
+- Clicking an item opens it and closes the previously open one
+- Open/close uses max-height transition (NOT display:none) + visibility
+- Number highlight: active item number turns var(--color-ultraviolet) (#6236F4); inactive is white
+- Toggle icon: "−" when open, "+" when closed
+- Number has a "/" suffix added via CSS ::after (already in styles_css.css)
+- Content uses inert="" attribute when closed
+
+Isometric illustration (right column):
+- SVG depicting 4 stacked isometric layers: "Purpose-built datacenters", "AI infrastructure", "Managed services", "Co-engineering"
+- Active layer glows with ultraviolet color (#6236F4) and cyan (#00e6d9) corner accents
+- Right-side labels (vertical alignment): "AI DEVELOPERS", "ENTERPRISE", "SUPERINTELLIGENCE"
+- Dot grid pattern on each layer face
+- Layer highlights update to match the open accordion item
+
+---
+
+## SECTION 5 — HARDWARE (HORIZONTAL ACCORDION)
+
+Structure matches source_html.html exactly. Key points:
+
+- Section background: var(--color-terminal-deep) = #000000 (PURE BLACK — darker than hero)
+- 4 product cards in a horizontal flex row with gap: 8px
+- Each card height: 610px
+- Active card: flex-basis: 46%; inactive cards share the rest equally
+- Transition: flex-basis 0.4s cubic-bezier(0.6, 0, 0.4, 1)
+
+Card anatomy (bottom-to-top):
+1. Product image: absolute-positioned, full card, mix-blend-mode: luminosity (inactive) or normal (active)
+2. Text block: anchored to card bottom, black background fading in from bottom
+3. Title: always visible — font-sans, 24px, semibold, color: var(--color-shell)
+4. Description: hidden (opacity:0, translateY(-20px)) on inactive, visible on active after 0.5s delay
+5. Indicator bar: 10px tall, full card width; off-white by default, ultraviolet on active/hover
+
+Product list:
+- NVIDIA VR200 NVL72 — "Rack-scale systems optimized for agentic AI."
+- NVIDIA GB300 NVL72 — "Rack-scale systems optimized for AI reasoning."
+- NVIDIA HGX B300 — "Peak performance per watt for the largest training runs."
+- NVIDIA HGX B200 — "Versatile fine-tuning and inference."
+
+Images use /images/vr200.jpg, /images/gb300.png, /images/hgx-b300.png, /images/hgx-b200.png (may not exist — handle gracefully)
+
+Mobile: flex-direction: column, each card auto height, images 300px height, all text visible
+
+---
+
+## RESPONSIVENESS REQUIREMENTS
+
+Every breakpoint must be explicitly handled:
+
+- < 480px (mobile-sm): hero heading 2.6rem, nav hamburger only, CTA buttons stack vertically full-width, hardware cards stack
+- 480–767px (mobile): heading var(--text-3xl), accordion single column
+- 768–1023px (tablet): heading var(--text-5xl), nav links hidden (hamburger), accordion single column, hardware titleblock stacked
+- 1024–1279px (desktop-sm): heading var(--text-6xl), full nav visible, accordion grid active
+- ≥ 1280px (desktop-lg): heading var(--text-7xl) = 7.315rem, full layout
+
+---
+
+## CODE QUALITY REQUIREMENTS
+
+- Single file: src/LambdaHero.tsx with all sub-components
+- Import src/index.css (not styles_css.css directly) — index.css imports styles_css.css
+- Tailwind CSS for layout utilities; direct CSS class names from styles_css.css for component styling
+- No hardcoded hex values anywhere — use CSS variables from styles_css.css exclusively
+- Canvas animation cleanup on unmount via useEffect return function
+- Scroll listener uses { passive: true }
+- All interactive elements have proper aria-* attributes
+- prefers-reduced-motion respected throughout
+- TypeScript strict — no `any` except for the HTML `inert` attribute workaround
+- Export: export default function LambdaHero()
+
+---
+
+## VERIFICATION CHECKLIST
+
+Before submitting, verify each item:
+
+[ ] Background IS a canvas streak animation, not a CSS gradient
+[ ] Heading reads "The Superintelligence Cloud" (not "Supercomputers...")
+[ ] Eyebrow reads "Supercomputers for training and inference"
+[ ] "e" and "o" in heading use font-pixel with box-shadow-rgb
+[ ] All buttons have border-radius: 0 (square)
+[ ] Primary button is white/cream, secondary button is ultraviolet purple
+[ ] Agent Terminal sidebar visible on right edge
+[ ] Nav dropdowns work on hover
+[ ] "Get started" button has no border-radius
+[ ] Accordion item 01 opens by default and cannot be closed
+[ ] Active accordion number is ultraviolet purple
+[ ] Hardware section is pure black (#000000)
+[ ] Active hardware card has ultraviolet indicator bar
+[ ] All font sizes use CSS variables from styles_css.css
+[ ] No hardcoded colors in TSX or CSS
+
